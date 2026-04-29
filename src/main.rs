@@ -203,7 +203,7 @@ async fn index(supervisor: &State<Supervisor>) -> RawHtml<String> {
                         tr {
                             td {
                                 code {
-                                    a(href = format!("https://github.com/dasgefolge/gefolge.org/commit/{commit_hash}")) : commit_hash.to_hex_with_len(7).to_string();
+                                    a(href = format!("https://github.com/dasgefolge/status.gefolge.org/commit/{commit_hash}")) : commit_hash.to_hex_with_len(7).to_string();
                                 }
                             }
                             td : commit_msg;

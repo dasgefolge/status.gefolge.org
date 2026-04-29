@@ -11,6 +11,7 @@ use {
 fn main() {
     // only do a full rebuild if the git commit hash changed (see https://github.com/rust-lang/cargo/issues/4213 and https://github.com/rust-lang/cargo/issues/5663)
     println!("cargo::rerun-if-changed=.git");
+    println!("cargo::rerun-if-env-changed=GIT_COMMIT_HASH");
     let mut f = File::create(Path::new(&env::var_os("OUT_DIR").unwrap()).join("version.rs")).unwrap();
     let commit_hash = if let Ok(commit_hash) = env::var("GIT_COMMIT_HASH") {
         if commit_hash.is_empty() {
