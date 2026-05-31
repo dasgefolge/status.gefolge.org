@@ -138,7 +138,7 @@ impl Supervisor {
         #[derive(Protocol)]
         enum Subcommand {}
 
-        let gefolge_web_running = gix::ObjectId::from_hex(Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/main git rev-parse HEAD").stdout(Stdio::piped()).check("ssh").await?.stdout.trim_ascii())?;
+        let gefolge_web_running = gix::ObjectId::from_hex(Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/main git rev-parse HEAD").stdout(Stdio::piped()).check("git rev-parse HEAD").await?.stdout.trim_ascii())?;
         let gefolge_web_built_commit = gefolge_web_running; //TODO check version of gefolge-web-next?
         let (webhook_tx, mut webhook_rx) = mpsc::channel(256);
         let this = Self {
@@ -468,8 +468,8 @@ impl Supervisor {
                 *status = GefolgeWebCommitStatus::Deploy;
                 let new_head = *new_head;
                 Some(tokio::spawn(async move {
-                    Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build git pull").check("ssh").await?;
-                    Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build assets/deploy.sh").check("ssh").await?;
+                    Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build git pull").check("env -C gefolge.org git pull").await?;
+                    Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build assets/deploy.sh").check("env -C gefolge.org deploy.sh").await?;
                     Ok(new_head)
                 }))
             } else {
@@ -480,8 +480,8 @@ impl Supervisor {
 
     async fn werewolf_web_build_task(&self, sock: Option<UnixStream>) -> tokio::task::JoinHandle<Result<Option<UnixStream>, Error>> {
         tokio::spawn(async move {
-            Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/localhost/werewolf_web/build git pull").check("ssh").await?;
-            Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/localhost/werewolf_web/build assets/deploy.sh").check("ssh").await?;
+            Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/localhost/werewolf_web/build git pull").check("env -C werewolf_web git pull").await?;
+            Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/localhost/werewolf_web/build assets/deploy.sh").check("env -C werewolf_web deploy.sh").await?;
             Ok(sock)
         })
     }
