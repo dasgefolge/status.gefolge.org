@@ -468,7 +468,8 @@ impl Supervisor {
                 *status = GefolgeWebCommitStatus::Deploy;
                 let new_head = *new_head;
                 Some(tokio::spawn(async move {
-                    Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build git pull").check("env -C gefolge.org git pull").await?;
+                    Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build git fetch").check("env -C gefolge.org git fetch").await?;
+                    Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build git reset --hard origin/main").check("env -C gefolge.org git reset").await?;
                     Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build assets/deploy.sh").check("env -C gefolge.org deploy.sh").await?;
                     Ok(new_head)
                 }))
@@ -480,7 +481,8 @@ impl Supervisor {
 
     async fn werewolf_web_build_task(&self, sock: Option<UnixStream>) -> tokio::task::JoinHandle<Result<Option<UnixStream>, Error>> {
         tokio::spawn(async move {
-            Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/localhost/werewolf_web/build git pull").check("env -C werewolf_web git pull").await?;
+            Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/localhost/werewolf_web/build git fetch").check("env -C werewolf_web git fetch").await?;
+            Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/localhost/werewolf_web/build git reset --hard origin/master").check("env -C werewolf_web git reset").await?;
             Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/localhost/werewolf_web/build assets/deploy.sh").check("env -C werewolf_web deploy.sh").await?;
             Ok(sock)
         })
