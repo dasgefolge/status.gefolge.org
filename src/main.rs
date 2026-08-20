@@ -74,7 +74,7 @@ mod supervisor;
 
 include!(concat!(env!("OUT_DIR"), "/version.rs"));
 
-fn page(title: &str, content: impl ToHtml) -> RawHtml<String> {
+fn page(title: &str, gefolge_web_running: Option<gix::ObjectId>, content: impl ToHtml) -> RawHtml<String> {
     html! {
         : Doctype;
         html {
@@ -91,7 +91,7 @@ fn page(title: &str, content: impl ToHtml) -> RawHtml<String> {
                 link(rel = "icon", sizes = "64x64", type = "image/png", href = "https://gefolge.org/static/favicon-64.png");
                 link(rel = "icon", sizes = "128x128", type = "image/png", href = "https://gefolge.org/static/favicon-128.png");
                 link(rel = "icon", sizes = "256x256", type = "image/png", href = "https://gefolge.org/static/favicon-256.png");
-                link(rel = "stylesheet", href = "https://gefolge.org/static/riir.css");
+                link(rel = "stylesheet", href = format!("https://gefolge.org/static/riir.css{}", if let Some(gefolge_web_running) = gefolge_web_running { format!("?v={gefolge_web_running}") } else { String::default() }));
                 link(rel = "stylesheet", href = uri!(dejavu_css));
                 link(rel = "stylesheet", href = "https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&display=swap");
             }
@@ -132,7 +132,7 @@ fn page(title: &str, content: impl ToHtml) -> RawHtml<String> {
 #[rocket::get("/")]
 async fn index(supervisor: &State<Supervisor>) -> RawHtml<String> {
     let supervisor::Status { watch: _, ref gefolge_web_running, ref gefolge_web_future, ref status_future } = *supervisor.status().await;
-    page("gefolge.org Status", html! {
+    page("gefolge.org Status", Some(*gefolge_web_running), html! {
         p(id = "websocket-state") : "Aktiviere bitte JavaScript, damit diese Seite sich automatisch aktuell halten kann, oder lade sie ab und zu neu, um den aktuellen Status zu sehen.";
         h1 {
             a(href = "https://gefolge.org/") : "gefolge.org";
@@ -398,7 +398,7 @@ async fn github_webhook(supervisor: &State<Supervisor>, payload: SignedPayload) 
 
 #[rocket::catch(404)]
 fn not_found() -> RawHtml<String> {
-    page("Not Found — gefolge.org Status", html! {
+    page("Not Found — gefolge.org Status", None, html! {
         h1 : "Fehler 404: Not Found";
         p : "Diese Seite existiert nicht.";
         p {
@@ -410,7 +410,7 @@ fn not_found() -> RawHtml<String> {
 #[rocket::catch(500)]
 async fn internal_server_error() -> RawHtml<String> {
     let is_reported = wheel::night_report("/net/gefolge/status/error", Some("internal server error")).await.is_ok();
-    page("Internal Server Error — gefolge.org Status", html! {
+    page("Internal Server Error — gefolge.org Status", None, html! {
         h1 : "Fehler 500: Internal Server Error";
         p {
             : "Beim Laden dieser Seite ist ein Fehler aufgetreten. ";
@@ -429,7 +429,7 @@ async fn internal_server_error() -> RawHtml<String> {
 async fn fallback_catcher(status: Status, request: &Request<'_>) -> RawHtml<String> {
     eprintln!("responding with unexpected HTTP status code {} {} to request {request:?}", status.code, status.reason_lossy());
     let is_reported = wheel::night_report("/net/gefolge/status/error", Some(&format!("responding with unexpected HTTP status code: {} {}", status.code, status.reason_lossy()))).await.is_ok();
-    page(&format!("{} — gefolge.org Status", status.reason_lossy()), html! {
+    page(&format!("{} — gefolge.org Status", status.reason_lossy()), None, html! {
         h1 {
             : "Fehler ";
             : status.code;
