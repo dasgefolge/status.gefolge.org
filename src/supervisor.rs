@@ -50,6 +50,7 @@ use {
     crate::GIT_COMMIT_HASH,
 };
 #[cfg(unix)] use {
+    std::path::Path,
     tokio::net::{
         UnixListener,
         UnixStream,
@@ -204,7 +205,10 @@ impl Supervisor {
         let mut needs_gefolge_web_rebuild = false;
         let mut needs_werewolf_web_rebuild = VecDeque::default();
         let mut needs_status_restart = false;
-        #[cfg(unix)] { fs::remove_file(unix_socket::PATH).await.missing_ok()?; }
+        #[cfg(unix)] {
+            fs::create_dir_all(Path::new(unix_socket::PATH).parent().unwrap()).await?;
+            fs::remove_file(unix_socket::PATH).await.missing_ok()?;
+        }
         let unix_listener = {
             #[cfg(unix)] { UnixListener::bind(unix_socket::PATH).at(unix_socket::PATH)? }
             #[cfg(not(unix))] { UnixListener }
