@@ -2,7 +2,7 @@
 name = "status-gefolge-org"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.91" # nixpkgs stable
+rust-version = "1.99" # nixpkgs stable
 
 [profile.release]
 codegen-units = 1
@@ -20,27 +20,28 @@ unused_qualifications = "deny"
 warnings = "deny"
 
 [build-dependencies]
-gix = "0.80"
-itertools = "0.14"
+gix = "0.91"
+itertools = "0.15"
 
 [dependencies]
 async-proto = "0.26"
-base64 = "0.22"
+base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 collect-mac = "0.1"
 futures = "0.3"
-gix = "0.80"
-hmac = "0.12"
+gix = "0.91"
+hmac = "0.13"
 itermore = { version = "0.8", features = ["array_chunks"] }
-itertools = "0.14"
+itertools = "0.15"
 log-lock = { git = "https://github.com/fenhl/log-lock" }
 mimalloc = "0.1"
-rocket = { version = "0.5", features = ["secrets"] }
+rocket = { git = "https://github.com/fenhl/Rocket", branch = "forms", features = ["secrets"] }
 rocket-util = { git = "https://github.com/fenhl/rocket-util" }
-rocket_ws = "0.1"
+rocket_ws = { git = "https://github.com/fenhl/Rocket", branch = "forms" }
+rustc_version = "0.4.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { package = "serde_json_path_to_error", version = "0.1" }
-sha2 = "0.10"
+sha2 = "0.11"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "process", "sync", "time"] }
-wheel = { git = "https://github.com/fenhl/wheel", features = ["rocket"] }
+wheel = { git = "https://github.com/fenhl/wheel", features = ["night", "rocket"] }

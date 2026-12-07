@@ -23,10 +23,7 @@ use {
             StreamExt as _,
         },
     },
-    itertools::{
-        Itertools as _,
-        Position,
-    },
+    itertools::Itertools as _,
     log_lock::*,
     serde::{
         Deserialize,
@@ -42,10 +39,13 @@ use {
         },
         time::sleep,
     },
-    wheel::traits::{
-        AsyncCommandOutputExt as _,
-        IoResultExt as _,
-        SendResultExt as _,
+    wheel::{
+        io::{
+            Annotate as _,
+            ResultExt as _,
+        },
+        process::AsyncCommandOutputExt as _,
+        traits::SendResultExt as _,
     },
     crate::GIT_COMMIT_HASH,
 };
@@ -108,17 +108,12 @@ pub(crate) struct Supervisor {
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Error {
-    #[error(transparent)] GitDecode(#[from] gix::diff::object::decode::Error),
-    #[error(transparent)] GitDecodeHash(#[from] gix::hash::decode::Error),
-    #[error(transparent)] GitFind(#[from] gix::object::find::existing::Error),
-    #[error(transparent)] GitFindReference(#[from] gix::reference::find::existing::Error),
-    #[error(transparent)] GitFindWithConversion(#[from] gix::object::find::existing::with_conversion::Error),
-    #[error(transparent)] GitOpen(#[from] gix::open::Error),
-    #[error(transparent)] GitPeel(#[from] gix::object::peel::to_kind::Error),
-    #[error(transparent)] GitPeelReference(#[from] gix::reference::peel::to_kind::Error),
+    #[error(transparent)] Git(#[from] gix::Error),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
+    #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] Read(#[from] ReadError),
+    #[error(transparent)] RustcVersion(#[from] rustc_version::Error),
     #[error(transparent)] Task(#[from] tokio::task::JoinError),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
     #[error(transparent)] Write(#[from] async_proto::WriteError),
 }
 
@@ -235,10 +230,7 @@ impl Supervisor {
                             } else {
                                 lock!(@write status = this.status; for (pos, (_, _, status)) in status.status_future.iter_mut().with_position() {
                                     if let StatusCommitStatus::Pending = status {
-                                        *status = match pos {
-                                            Position::First | Position::Middle => StatusCommitStatus::Bundled,
-                                            Position::Last | Position::Only => StatusCommitStatus::Build,
-                                        };
+                                        *status = if pos.is_last { StatusCommitStatus::Build } else { StatusCommitStatus::Bundled };
                                     }
                                 });
                                 println!("supervisor: starting NixOS rebuild");
@@ -268,10 +260,7 @@ impl Supervisor {
                             } else {
                                 lock!(@write status = this.status; for (pos, (_, _, status)) in status.status_future.iter_mut().with_position() {
                                     if let StatusCommitStatus::Pending = status {
-                                        *status = match pos {
-                                            Position::First | Position::Middle => StatusCommitStatus::Bundled,
-                                            Position::Last | Position::Only => StatusCommitStatus::Build,
-                                        };
+                                        *status = if pos.is_last { StatusCommitStatus::Build } else {StatusCommitStatus::Bundled };
                                     }
                                 });
                                 println!("supervisor: starting NixOS rebuild");
@@ -309,10 +298,7 @@ impl Supervisor {
                             if needs_status_restart && werewolf_web_build_task.is_none() {
                                 lock!(@write status = this.status; for (pos, (_, _, status)) in status.status_future.iter_mut().with_position() {
                                     if let StatusCommitStatus::Pending = status {
-                                        *status = match pos {
-                                            Position::First | Position::Middle => StatusCommitStatus::Bundled,
-                                            Position::Last | Position::Only => StatusCommitStatus::Build,
-                                        };
+                                        *status = if pos.is_last { StatusCommitStatus::Build } else { StatusCommitStatus::Bundled };
                                     }
                                 });
                                 println!("supervisor: starting NixOS rebuild");
@@ -347,10 +333,7 @@ impl Supervisor {
                             if needs_status_restart && gefolge_web_build_task.is_none() {
                                 lock!(@write status = this.status; for (pos, (_, _, status)) in status.status_future.iter_mut().with_position() {
                                     if let StatusCommitStatus::Pending = status {
-                                        *status = match pos {
-                                            Position::First | Position::Middle => StatusCommitStatus::Bundled,
-                                            Position::Last | Position::Only => StatusCommitStatus::Build,
-                                        };
+                                        *status = if pos.is_last { StatusCommitStatus::Build } else { StatusCommitStatus::Bundled };
                                     }
                                 });
                                 println!("supervisor: starting NixOS rebuild");
@@ -399,7 +382,7 @@ impl Supervisor {
     }
 
     pub(crate) async fn status(&self) -> tokio::sync::RwLockReadGuard<'_, Status> {
-        self.status.0.read().await
+        self.status.inner.read().await
     }
 
     async fn fetch_gefolge_web(&self) -> Result<bool, Error> {
@@ -474,7 +457,8 @@ impl Supervisor {
                 Some(tokio::spawn(async move {
                     Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build git fetch").check("env -C gefolge.org git fetch").await?;
                     Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build git reset --hard origin/main").check("env -C gefolge.org git reset").await?;
-                    Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build assets/deploy.sh").check("env -C gefolge.org deploy.sh").await?;
+                    let rust_version = rustc_version::version()?;
+                    Command::new("ssh").arg("gefolge.org").arg(format!("env -C /opt/git/github.com/dasgefolge/gefolge.org/build assets/deploy.sh {}.{}", rust_version.major, rust_version.minor)).check("env -C gefolge.org deploy.sh").await?;
                     Ok(new_head)
                 }))
             } else {

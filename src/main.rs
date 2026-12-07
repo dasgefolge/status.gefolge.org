@@ -9,12 +9,14 @@ use {
     },
     base64::engine::{
         Engine as _,
-        general_purpose::STANDARD as BASE64,
+        general_purpose::NO_PAD_INDIFFERENT,
+        simd::Simd as Base64,
     },
     collect_mac::collect,
     futures::future::FutureExt as _,
     hmac::{
         Hmac,
+        KeyInit as _,
         Mac as _,
     },
     itermore::IterArrayChunks as _,
@@ -55,7 +57,7 @@ use {
         select,
         time::sleep,
     },
-    wheel::traits::IoResultExt as _,
+    wheel::io::Annotate as _,
     crate::supervisor::{
         GefolgeWebCommitStatus,
         RepoName,
@@ -233,7 +235,7 @@ async fn websocket(supervisor: &State<Supervisor>, ws: WebSocket, mut shutdown: 
     rocket_ws::Stream! { ws =>
         let _ = ws;
         // repopulate page data with payload in case it changed in between the server-side page render and the WebSocket connection
-        yield rocket_ws::Message::Text(serde_json::to_string(&json!({
+        yield rocket_ws::Message::text(serde_json::to_string(&json!({
             "type": "change",
             "gefolgeWebRunning": gefolge_web_running.to_string(),
             "gefolgeWebFuture": gefolge_web_future.iter().map(|(commit_hash, commit_msg, status)| json!({
@@ -250,7 +252,7 @@ async fn websocket(supervisor: &State<Supervisor>, ws: WebSocket, mut shutdown: 
         loop {
             select! {
                 () = sleep(Duration::from_secs(30)) => {
-                    yield rocket_ws::Message::Text(serde_json::to_string(&json!({
+                    yield rocket_ws::Message::text(serde_json::to_string(&json!({
                         "type": "ping",
                     })).unwrap());
                 }
@@ -278,10 +280,10 @@ async fn websocket(supervisor: &State<Supervisor>, ws: WebSocket, mut shutdown: 
                         })).collect_vec()));
                         status_future = status.status_future.clone();
                     }
-                    yield rocket_ws::Message::Text(serde_json::to_string(&payload).unwrap());
+                    yield rocket_ws::Message::text(serde_json::to_string(&payload).unwrap());
                 }
                 () = &mut shutdown => {
-                    yield rocket_ws::Message::Text(serde_json::to_string(&json!({
+                    yield rocket_ws::Message::text(serde_json::to_string(&json!({
                         "type": "refresh",
                     })).unwrap());
                     break
@@ -354,7 +356,7 @@ fn test_invalid_signature() {
 #[derive(Debug, thiserror::Error)]
 enum PayloadError {
     #[error(transparent)] Env(#[from] env::VarError),
-    #[error(transparent)] Wheel(#[from] wheel::Error),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
     #[error("value of X-Hub-Signature-256 header is not valid")]
     InvalidSignature,
     #[error("missing X-Hub-Signature-256 header")]
@@ -463,11 +465,11 @@ struct Args {
 enum Error {
     #[error(transparent)] Base64(#[from] base64::DecodeError),
     #[error(transparent)] Env(#[from] env::VarError),
+    #[error(transparent)] Io(#[from] wheel::io::Error),
     #[cfg(unix)] #[error(transparent)] Read(#[from] async_proto::ReadError),
     #[error(transparent)] Rocket(#[from] rocket::Error),
     #[error(transparent)] Supervisor(#[from] supervisor::Error),
     #[error(transparent)] Task(#[from] tokio::task::JoinError),
-    #[cfg(unix)] #[error(transparent)] Wheel(#[from] wheel::Error),
     #[cfg(unix)] #[error(transparent)] Write(#[from] async_proto::WriteError),
 }
 
@@ -488,12 +490,11 @@ async fn main(Args { subcommand }: Args) -> Result<(), Error> {
             default_panic_hook(info)
         }));
         let (supervisor, run_supervisor) = Supervisor::new().await?;
-        let rocket = rocket::custom(rocket::Config {
-            secret_key: SecretKey::from(&BASE64.decode(env::var("GEFOLGE_STATUS_SECRET_KEY")?)?),
-            log_level: rocket::config::LogLevel::Critical,
-            port: 24826,
+        let rocket = rocket::custom(rocket::Config::figment().merge(rocket::Config {
+            secret_key: SecretKey::from(&Base64::standard(NO_PAD_INDIFFERENT).decode(env::var("GEFOLGE_STATUS_SECRET_KEY")?)?),
+            log_level: Some(rocket::config::Level::ERROR),
             ..rocket::Config::default()
-        })
+        }).merge(("port", 24826))) //TODO report issue for lack of typed interface to set port, see https://github.com/rwf2/Rocket/commit/fd294049c784cb52680a423616fadc29d57fa25b
         .mount("/", rocket::routes![
             index,
             websocket,
