@@ -112,7 +112,6 @@ pub(crate) enum Error {
     #[error(transparent)] Io(#[from] wheel::io::Error),
     #[error(transparent)] Process(#[from] wheel::process::Error),
     #[error(transparent)] Read(#[from] ReadError),
-    #[error(transparent)] RustcVersion(#[from] rustc_version::Error),
     #[error(transparent)] Task(#[from] tokio::task::JoinError),
     #[error(transparent)] Write(#[from] async_proto::WriteError),
 }
@@ -457,7 +456,7 @@ impl Supervisor {
                 Some(tokio::spawn(async move {
                     Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build git fetch").check("env -C gefolge.org git fetch").await?;
                     Command::new("ssh").arg("gefolge.org").arg("env -C /opt/git/github.com/dasgefolge/gefolge.org/build git reset --hard origin/main").check("env -C gefolge.org git reset").await?;
-                    let rust_version = rustc_version::version()?;
+                    let rust_version = rustc_version_runtime::version(); // despite the name, this crate gets the rustc version at compile time
                     Command::new("ssh").arg("gefolge.org").arg(format!("env -C /opt/git/github.com/dasgefolge/gefolge.org/build assets/deploy.sh {}.{}", rust_version.major, rust_version.minor)).check("env -C gefolge.org deploy.sh").await?;
                     Ok(new_head)
                 }))
